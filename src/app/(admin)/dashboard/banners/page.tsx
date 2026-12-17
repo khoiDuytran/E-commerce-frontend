@@ -1,5 +1,6 @@
 import BannerTable from "@/components/admin/banner.table";
 import { sendRequest } from "@/utils/api";
+import { escapeRegex } from "@/utils/query";
 import { getAuthHeader } from "@/utils/session";
 
 interface BannerListResponse {
@@ -19,10 +20,6 @@ const toPositiveInt = (value: string | undefined, fallback: number) =>
   value && Number.isInteger(Number(value)) && Number(value) > 0
     ? Number(value)
     : fallback;
-
-// Tiêu đề đưa vào regex của backend nên phải escape ký tự đặc biệt
-const escapeRegex = (value: string) =>
-  value.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 const ManageBannersPage = async ({ searchParams }: IProps) => {
   const params = await searchParams;

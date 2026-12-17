@@ -10,8 +10,9 @@ const AdminContent = ({
   const { Content } = Layout;
 
   return (
-    <Content className="mt-6 ml-4 mr-4">
-      <div className="p-6 min-h-96 bg-gray-100 rounded-lg">{children}</div>
+    // Màn hình nhỏ dùng khoảng đệm hẹp hơn để nội dung còn đủ chỗ
+    <Content className="mx-2 mt-3 sm:mx-4 sm:mt-6">
+      <div className="min-h-96 rounded-lg bg-gray-100 p-3 sm:p-6">{children}</div>
     </Content>
   );
 };

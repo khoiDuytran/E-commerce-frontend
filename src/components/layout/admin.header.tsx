@@ -48,12 +48,13 @@ const AdminHeader = ({ email }: { email?: string | null }) => {
           className="text-base! w-16! h-16!"
         />
         {/* href để antd render thẻ <a>, không lồng <button> trong <a> */}
-        <Button href="/" icon={<ShopOutlined />}>
-          Về cửa hàng
+        <Button href="/" icon={<ShopOutlined />} aria-label="Về cửa hàng">
+          {/* Màn hình nhỏ chỉ hiện icon */}
+          <span className="hidden sm:inline">Về cửa hàng</span>
         </Button>
       </div>
 
-      <Space size="middle" className="mr-5">
+      <Space size="middle" className="mr-3 sm:mr-5">
         <AdminNotificationBell />
         <Dropdown menu={{ items }}>
           <a
@@ -61,7 +62,8 @@ const AdminHeader = ({ email }: { email?: string | null }) => {
             className="leading-none text-inherit!"
           >
             <Space>
-              <UserIcon /> {email ?? ""}
+              <UserIcon />
+              <span className="hidden sm:inline">{email ?? ""}</span>
               <DownOutlined />
             </Space>
           </a>

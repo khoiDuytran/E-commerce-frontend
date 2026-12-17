@@ -15,6 +15,7 @@ import {
   Button,
   Card,
   Col,
+  DatePicker,
   Descriptions,
   Form,
   Input,
@@ -32,11 +33,21 @@ import {
 import type { TableProps } from "antd";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ReactNode, useState } from "react";
+import {
+  type DateRange,
+  isFutureDay,
+  toDateParams,
+  toDateRange,
+} from "@/utils/date-range";
 
 interface IProps {
   refunds: IRefundRecord[];
   meta: IPageMeta;
-  filters: { orderCode: string; status?: RefundStatus };
+  filters: {
+    orderCode: string;
+    status?: RefundStatus;
+    paymentMethod?: "COD" | "VNPAY";
+  };
   error?: string;
 }
 
@@ -179,6 +190,10 @@ const RefundTable = ({ refunds, meta, filters, error }: IProps) => {
   const [selectedStatus, setSelectedStatus] = useState<
     RefundStatus | undefined
   >(filters.status);
+  const [selectedMethod, setSelectedMethod] = useState(filters.paymentMethod);
+  const [dateRange, setDateRange] = useState<DateRange>(() =>
+    toDateRange(searchParams.get("from"), searchParams.get("to")),
+  );
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(
     null,
   );
@@ -197,6 +212,8 @@ const RefundTable = ({ refunds, meta, filters, error }: IProps) => {
     updateQuery({
       orderCode: searchCode.trim() || null,
       status: selectedStatus ?? null,
+      paymentMethod: selectedMethod ?? null,
+      ...toDateParams(dateRange),
       current: "1",
     });
   };
@@ -204,6 +221,8 @@ const RefundTable = ({ refunds, meta, filters, error }: IProps) => {
   const handleResetFilters = () => {
     setSearchCode("");
     setSelectedStatus(undefined);
+    setSelectedMethod(undefined);
+    setDateRange(null);
     router.replace(pathname);
   };
 
@@ -405,11 +424,12 @@ const RefundTable = ({ refunds, meta, filters, error }: IProps) => {
 
       <Card size="small" className="shadow-sm">
         <Row gutter={[16, 16]} align="middle" justify="space-between">
-          <Col xs={24} md={18}>
+          <Col xs={24} xl={20}>
             <Row gutter={[8, 8]} align="middle">
-              <Col xs={24} sm={10}>
+              <Col xs={24} sm={12} lg={6}>
                 <Input
-                  placeholder="Tìm theo mã đơn (ORD-...)"
+                  placeholder="Mã đơn (ORD-...)"
+                  aria-label="Tìm theo mã đơn"
                   prefix={<SearchOutlined className="text-gray-400" />}
                   value={searchCode}
                   onChange={(e) => setSearchCode(e.target.value)}
@@ -417,9 +437,22 @@ const RefundTable = ({ refunds, meta, filters, error }: IProps) => {
                   allowClear
                 />
               </Col>
-              <Col xs={24} sm={8}>
+              <Col xs={24} sm={12} lg={8}>
+                <DatePicker.RangePicker
+                  className="w-full"
+                  aria-label="Khoảng ngày gửi yêu cầu"
+                  placeholder={["Từ ngày", "Đến ngày"]}
+                  format="DD/MM/YYYY"
+                  allowEmpty={[true, true]}
+                  value={dateRange}
+                  onChange={(range) => setDateRange(range)}
+                  disabledDate={isFutureDay}
+                />
+              </Col>
+              <Col xs={12} sm={12} lg={5}>
                 <Select<RefundStatus>
                   placeholder="Trạng thái"
+                  aria-label="Trạng thái"
                   allowClear
                   className="w-full"
                   value={selectedStatus}
@@ -429,7 +462,21 @@ const RefundTable = ({ refunds, meta, filters, error }: IProps) => {
                   )}
                 />
               </Col>
-              <Col xs={24} sm={6}>
+              <Col xs={12} sm={12} lg={5}>
+                <Select<"COD" | "VNPAY">
+                  placeholder="Thanh toán"
+                  aria-label="Phương thức thanh toán"
+                  allowClear
+                  className="w-full"
+                  value={selectedMethod}
+                  onChange={setSelectedMethod}
+                  options={[
+                    { value: "COD", label: "COD (hoàn tay)" },
+                    { value: "VNPAY", label: "VNPay (tự hoàn)" },
+                  ]}
+                />
+              </Col>
+              <Col xs={24}>
                 <Space>
                   <Button
                     type="primary"
@@ -443,7 +490,7 @@ const RefundTable = ({ refunds, meta, filters, error }: IProps) => {
               </Col>
             </Row>
           </Col>
-          <Col xs={24} md={6} className="text-right">
+          <Col xs={24} xl={4} className="text-right">
             <Button icon={<ReloadOutlined />} onClick={() => router.refresh()}>
               Làm mới
             </Button>

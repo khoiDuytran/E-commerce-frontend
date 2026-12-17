@@ -1,5 +1,11 @@
 import RefundTable from "@/components/admin/refund.table";
 import { sendRequest } from "@/utils/api";
+import {
+  parseDateParam,
+  pickParam,
+  startOfNextStoreDay,
+  startOfStoreDay,
+} from "@/utils/query";
 import { getAuthHeader } from "@/utils/session";
 
 interface RefundListResponse {
@@ -13,8 +19,13 @@ interface IProps {
     pageSize?: string;
     orderCode?: string;
     status?: string;
+    paymentMethod?: string;
+    from?: string;
+    to?: string;
   }>;
 }
+
+const PAYMENT_METHODS = ["COD", "VNPAY"] as const;
 
 const REFUND_STATUSES: RefundStatus[] = [
   "REQUESTED",
@@ -29,19 +40,21 @@ const toPositiveInt = (value: string | undefined, fallback: number) =>
     ? Number(value)
     : fallback;
 
-// Mã đơn đưa vào regex của backend nên phải escape ký tự đặc biệt
-const escapeRegex = (value: string) =>
-  value.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-
 const ManageRefundsPage = async ({ searchParams }: IProps) => {
   const params = await searchParams;
   const current = toPositiveInt(params.current, 1);
   const pageSize = toPositiveInt(params.pageSize, 10);
-  const orderCode = params.orderCode?.trim() ?? "";
+  const orderCode =
+    typeof params.orderCode === "string" ? params.orderCode.trim() : "";
   // Chỉ nhận đúng giá trị enum để không đưa chuỗi tùy ý vào filter
   const status = REFUND_STATUSES.find((value) => value === params.status);
+  const paymentMethod = pickParam(params.paymentMethod, PAYMENT_METHODS);
+  // Ngày trên URL dạng YYYY-MM-DD; đổi khoảng ngược thành đúng chiều
+  let from = parseDateParam(params.from);
+  let to = parseDateParam(params.to);
+  if (from && to && from > to) [from, to] = [to, from];
   const emptyMeta: IPageMeta = { current, pageSize, pages: 0, total: 0 };
-  const filters = { orderCode, status };
+  const filters = { orderCode, status, paymentMethod };
 
   let response: IBackendRes<RefundListResponse> | undefined;
   try {
@@ -52,8 +65,12 @@ const ManageRefundsPage = async ({ searchParams }: IProps) => {
         current,
         pageSize,
         sort: "-createdAt",
-        ...(orderCode ? { orderCode: `/${escapeRegex(orderCode)}/i` } : {}),
+        // Backend tự escape search trước khi tạo regex
+        ...(orderCode ? { search: orderCode } : {}),
         ...(status ? { status } : {}),
+        ...(paymentMethod ? { paymentMethod } : {}),
+        ...(from ? { createdFrom: startOfStoreDay(from) } : {}),
+        ...(to ? { createdTo: startOfNextStoreDay(to) } : {}),
       },
       headers: await getAuthHeader(),
       nextOption: { next: { tags: ["list-refunds"] } },

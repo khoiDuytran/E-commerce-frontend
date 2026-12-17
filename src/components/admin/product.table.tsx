@@ -149,6 +149,12 @@ const ProductTable = ({ products, categories, meta, error }: IProps) => {
   const [selectedCategory, setSelectedCategory] = useState<string | undefined>(
     searchParams.get("category") || undefined,
   );
+  const [selectedStatus, setSelectedStatus] = useState<string | undefined>(
+    searchParams.get("status") || undefined,
+  );
+  const [selectedStock, setSelectedStock] = useState<string | undefined>(
+    searchParams.get("stock") || undefined,
+  );
 
   const updateQuery = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -163,6 +169,8 @@ const ProductTable = ({ products, categories, meta, error }: IProps) => {
     updateQuery({
       name: searchName.trim() || null,
       category: selectedCategory || null,
+      status: selectedStatus || null,
+      stock: selectedStock || null,
       current: "1",
     });
   };
@@ -170,6 +178,8 @@ const ProductTable = ({ products, categories, meta, error }: IProps) => {
   const handleResetFilters = () => {
     setSearchName("");
     setSelectedCategory(undefined);
+    setSelectedStatus(undefined);
+    setSelectedStock(undefined);
     router.replace(pathname);
   };
 
@@ -551,11 +561,12 @@ const ProductTable = ({ products, categories, meta, error }: IProps) => {
       {/* Header và Bộ lọc */}
       <Card size="small" className="shadow-sm">
         <Row gutter={[16, 16]} align="middle" justify="space-between">
-          <Col xs={24} md={18}>
+          <Col xs={24} xl={20}>
             <Row gutter={[8, 8]} align="middle">
-              <Col xs={24} sm={10}>
+              <Col xs={24} sm={12} lg={7}>
                 <Input
                   placeholder="Tìm theo tên sản phẩm..."
+                  aria-label="Tìm theo tên sản phẩm"
                   prefix={<SearchOutlined className="text-gray-400" />}
                   value={searchName}
                   onChange={(e) => setSearchName(e.target.value)}
@@ -563,10 +574,12 @@ const ProductTable = ({ products, categories, meta, error }: IProps) => {
                   allowClear
                 />
               </Col>
-              <Col xs={24} sm={8}>
+              <Col xs={24} sm={12} lg={7}>
                 <Select
                   placeholder="Lọc danh mục"
+                  aria-label="Lọc danh mục"
                   allowClear
+                  showSearch={{ optionFilterProp: "label" }}
                   className="w-full"
                   value={selectedCategory}
                   onChange={(val) => setSelectedCategory(val)}
@@ -576,7 +589,36 @@ const ProductTable = ({ products, categories, meta, error }: IProps) => {
                   }))}
                 />
               </Col>
-              <Col xs={24} sm={4}>
+              <Col xs={12} sm={12} lg={5}>
+                <Select
+                  placeholder="Trạng thái bán"
+                  aria-label="Trạng thái bán"
+                  allowClear
+                  className="w-full"
+                  value={selectedStatus}
+                  onChange={setSelectedStatus}
+                  options={[
+                    { value: "active", label: "Đang bán" },
+                    { value: "hidden", label: "Đang ẩn" },
+                  ]}
+                />
+              </Col>
+              <Col xs={12} sm={12} lg={5}>
+                <Select
+                  placeholder="Tồn kho"
+                  aria-label="Tồn kho"
+                  allowClear
+                  className="w-full"
+                  value={selectedStock}
+                  onChange={setSelectedStock}
+                  options={[
+                    { value: "in", label: "Còn hàng" },
+                    { value: "low", label: "Sắp hết hàng" },
+                    { value: "out", label: "Hết hàng" },
+                  ]}
+                />
+              </Col>
+              <Col xs={24}>
                 <Space orientation="horizontal">
                   <Button type="primary" onClick={handleSearch}>
                     Lọc
@@ -586,7 +628,7 @@ const ProductTable = ({ products, categories, meta, error }: IProps) => {
               </Col>
             </Row>
           </Col>
-          <Col xs={24} md={6} className="text-right">
+          <Col xs={24} xl={4} className="text-right">
             <Button
               type="primary"
               icon={<PlusOutlined />}

@@ -2,6 +2,7 @@ import { CouponStats } from "@/components/admin/resource.stats";
 import { getAuthHeader } from "@/utils/session";
 import CouponTable from "@/components/admin/coupon.table";
 import { sendRequest } from "@/utils/api";
+import { pickParam } from "@/utils/query";
 
 interface Coupon {
   _id: string;
@@ -32,8 +33,13 @@ interface IProps {
     current?: string;
     pageSize?: string;
     code?: string;
+    status?: string;
+    type?: string;
   }>;
 }
+
+const COUPON_STATUSES = ["running", "upcoming", "ended", "disabled"] as const;
+const DISCOUNT_TYPES = ["PERCENT", "FIXED"] as const;
 
 const CouponsContent = async ({ searchParams }: IProps) => {
   const params = await searchParams;
@@ -49,7 +55,10 @@ const CouponsContent = async ({ searchParams }: IProps) => {
     Number(params.pageSize) > 0
       ? Number(params.pageSize)
       : 10;
-  const code = params.code?.trim() ?? "";
+  const code = typeof params.code === "string" ? params.code.trim() : "";
+  // Chỉ nhận giá trị hợp lệ để chuỗi lạ từ URL không đi vào query của backend
+  const status = pickParam(params.status, COUPON_STATUSES);
+  const type = pickParam(params.type, DISCOUNT_TYPES);
   const authHeader = await getAuthHeader();
 
   let response: IBackendRes<CouponListResponse> | undefined;
@@ -61,7 +70,10 @@ const CouponsContent = async ({ searchParams }: IProps) => {
       queryParams: {
         current,
         pageSize,
-        ...(code ? { code } : {}),
+        // Tìm gần đúng; backend tự escape trước khi tạo regex
+        ...(code ? { search: code } : {}),
+        ...(status ? { status } : {}),
+        ...(type ? { discountType: type } : {}),
       },
       headers: authHeader,
       nextOption: {

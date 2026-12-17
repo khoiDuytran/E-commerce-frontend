@@ -5,7 +5,7 @@ import {
   markAllNotificationsReadAction,
   markNotificationReadAction,
 } from "@/utils/actions";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 
 const PAGE_SIZE = 10;
@@ -36,8 +36,14 @@ const fetchTicket = async (): Promise<string | "signed-out" | null> => {
  * được socket) nên access token không xuống trình duyệt. Khi server ngắt vì phiên
  * hết hạn, hook xin vé mới (proxy làm mới token trước) rồi kết nối lại.
  */
-export const useNotifications = () => {
+export const useNotifications = ({
+  unreadLimit = 0,
+}: {
+  // > 0: tải thêm tối đa chừng này thông báo chưa đọc (cho khối thông báo của admin)
+  unreadLimit?: number;
+} = {}) => {
   const [items, setItems] = useState<INotification[]>([]);
+  const [unreadItems, setUnreadItems] = useState<INotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [page, setPage] = useState(0);
   const [pages, setPages] = useState(1);
@@ -73,6 +79,27 @@ export const useNotifications = () => {
     [applyPage],
   );
 
+  // Danh sách chưa đọc tải riêng: trang 1 của danh sách chung có thể không chứa hết.
+  // Đánh số mỗi lần tải: chỉ nhận kết quả của lần mới nhất, và đánh dấu đã đọc cũng
+  // tăng số này. Nếu không, kết quả tải trước khi đánh dấu về muộn sẽ ghi đè số đã giảm
+  const unreadRequest = useRef(0);
+  const invalidateUnread = useCallback(() => {
+    unreadRequest.current += 1;
+  }, []);
+
+  // setState chỉ nằm trong callback của promise (như loadPage) nên gọi được từ effect
+  const loadUnread = useCallback(() => {
+    if (unreadLimit <= 0) return Promise.resolve();
+    const request = ++unreadRequest.current;
+    return getNotificationsAction(1, unreadLimit, true)
+      .catch(() => null)
+      .then((data) => {
+        if (!data || request !== unreadRequest.current) return;
+        setUnreadItems(data.results);
+        setUnreadCount(data.unreadCount);
+      });
+  }, [unreadLimit]);
+
   useEffect(() => {
     let stopped = false;
     let retryDelay = MIN_RETRY_MS;
@@ -101,14 +128,18 @@ export const useNotifications = () => {
       // Tải lại sau mỗi lần kết nối: bù thông báo lỡ khi mất kết nối, và lúc này
       // phiên đã được làm mới nên lần tải đầu (nếu lỗi vì token hết hạn) được bù lại
       void loadPage(1);
+      void loadUnread();
     });
 
     socket.on("notification", (notification: INotification) => {
-      setItems((previous) =>
+      const prepend = (previous: INotification[]) =>
         previous.some((item) => item._id === notification._id)
           ? previous
-          : [notification, ...previous],
-      );
+          : [notification, ...previous];
+      setItems(prepend);
+      if (unreadLimit > 0) {
+        setUnreadItems((previous) => prepend(previous).slice(0, unreadLimit));
+      }
       setUnreadCount((count) => count + 1);
     });
 
@@ -122,6 +153,7 @@ export const useNotifications = () => {
     });
 
     void loadPage(1);
+    void loadUnread();
     socket.connect();
 
     return () => {
@@ -130,29 +162,38 @@ export const useNotifications = () => {
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, [loadPage]);
+  }, [loadPage, loadUnread, unreadLimit]);
 
   const markRead = useCallback(
     async (id: string) => {
-      const target = items.find((item) => item._id === id);
+      const target =
+        items.find((item) => item._id === id) ??
+        unreadItems.find((item) => item._id === id);
       if (!target || target.isRead) return;
+      // Bỏ kết quả các lần tải đang chạy: chúng có thể chưa tính lần đánh dấu này
+      invalidateUnread();
       setItems((previous) =>
         previous.map((item) =>
           item._id === id ? { ...item, isRead: true } : item,
         ),
       );
+      setUnreadItems((previous) => previous.filter((item) => item._id !== id));
       setUnreadCount((count) => Math.max(count - 1, 0));
-      await markNotificationReadAction(id).catch(() => false);
+      const ok = await markNotificationReadAction(id).catch(() => false);
+      // Server còn thông báo chưa đọc ngoài danh sách đang giữ: tải lại để lấp chỗ trống
+      if (ok && unreadCount > unreadItems.length) void loadUnread();
     },
-    [items],
+    [items, unreadItems, unreadCount, loadUnread, invalidateUnread],
   );
 
   const markAllRead = useCallback(async () => {
+    invalidateUnread();
     const ok = await markAllNotificationsReadAction().catch(() => false);
     if (!ok) return;
     setItems((previous) => previous.map((item) => ({ ...item, isRead: true })));
+    setUnreadItems([]);
     setUnreadCount(0);
-  }, []);
+  }, [invalidateUnread]);
 
   const loadMore = useCallback(() => {
     if (isLoading || page >= pages) return;
@@ -162,6 +203,7 @@ export const useNotifications = () => {
 
   return {
     items,
+    unreadItems,
     unreadCount,
     isLoading,
     hasMore: page < pages,

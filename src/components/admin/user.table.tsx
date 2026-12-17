@@ -7,12 +7,20 @@ import {
   CheckCircleTwoTone,
   DeleteTwoTone,
   EditTwoTone,
+  FilterOutlined,
+  SearchOutlined,
   StopTwoTone,
 } from "@ant-design/icons";
 import {
   Alert,
   Button,
+  Card,
+  Col,
+  Input,
   Popconfirm,
+  Row,
+  Select,
+  Space,
   Table,
   Tag,
   Tooltip,
@@ -74,6 +82,37 @@ const UserTable = (props: IProps) => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState<boolean>(false);
   const [dataUpdate, setDataUpdate] = useState<IUserRecord | null>(null);
+
+  // Bộ lọc, khởi tạo từ URL để giữ nguyên khi tải lại trang
+  const [search, setSearch] = useState(searchParams.get("search") || "");
+  const [role, setRole] = useState<string | undefined>(
+    searchParams.get("role") || undefined,
+  );
+  const [status, setStatus] = useState<string | undefined>(
+    searchParams.get("status") || undefined,
+  );
+
+  const handleFilter = () => {
+    const params = new URLSearchParams(searchParams);
+    const updates: Record<string, string | undefined> = {
+      search: search.trim() || undefined,
+      role,
+      status,
+    };
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    });
+    params.set("current", "1");
+    replace(`${pathname}?${params.toString()}`);
+  };
+
+  const handleResetFilters = () => {
+    setSearch("");
+    setRole(undefined);
+    setStatus(undefined);
+    replace(pathname);
+  };
 
   const onToggleStatus = async (record: IUserRecord) => {
     const isDisabled = !record.isDisabled;
@@ -227,6 +266,9 @@ const UserTable = (props: IProps) => {
     if (pagination && pagination.current) {
       const params = new URLSearchParams(searchParams);
       params.set("current", String(pagination.current));
+      if (pagination.pageSize) {
+        params.set("pageSize", String(pagination.pageSize));
+      }
       replace(`${pathname}?${params.toString()}`);
     }
   };
@@ -239,6 +281,62 @@ const UserTable = (props: IProps) => {
           Tạo người dùng
         </Button>
       </div>
+      <Card size="small" className="mb-4 shadow-sm">
+        <Row gutter={[8, 8]} align="middle">
+          <Col xs={24} sm={12} lg={8}>
+            <Input
+              placeholder="Tìm theo tên hoặc email"
+              aria-label="Tìm theo tên hoặc email"
+              prefix={<SearchOutlined className="text-gray-400" />}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onPressEnter={handleFilter}
+              allowClear
+            />
+          </Col>
+          <Col xs={12} sm={6} lg={4}>
+            <Select
+              placeholder="Vai trò"
+              aria-label="Vai trò"
+              allowClear
+              className="w-full"
+              value={role}
+              onChange={setRole}
+              options={[
+                { value: "ADMIN", label: "Quản trị viên" },
+                { value: "USER", label: "Người dùng" },
+              ]}
+            />
+          </Col>
+          <Col xs={12} sm={6} lg={4}>
+            <Select
+              placeholder="Trạng thái"
+              aria-label="Trạng thái"
+              allowClear
+              className="w-full"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: "active", label: "Hoạt động" },
+                { value: "inactive", label: "Chưa kích hoạt" },
+                { value: "disabled", label: "Vô hiệu hóa" },
+              ]}
+            />
+          </Col>
+          <Col xs={24} lg={8}>
+            <Space>
+              <Button
+                type="primary"
+                icon={<FilterOutlined />}
+                onClick={handleFilter}
+              >
+                Lọc
+              </Button>
+              <Button onClick={handleResetFilters}>Đặt lại</Button>
+            </Space>
+          </Col>
+        </Row>
+      </Card>
       {error && (
         <Alert
           className="mb-4"
@@ -253,6 +351,7 @@ const UserTable = (props: IProps) => {
         dataSource={users}
         columns={columns}
         rowKey={"_id"}
+        scroll={{ x: "max-content" }}
         pagination={{
           current: meta?.current,
           pageSize: meta?.pageSize,

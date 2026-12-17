@@ -3,6 +3,12 @@ import { getAuthHeader } from "@/utils/session";
 import OrderTable from "@/components/admin/order.table";
 import { IOrder } from "@/components/admin/order.detail.drawer";
 import { sendRequest } from "@/utils/api";
+import {
+  escapeRegex,
+  parseDateParam,
+  startOfNextStoreDay,
+  startOfStoreDay,
+} from "@/utils/query";
 
 interface OrderListResponse {
   meta: {
@@ -22,6 +28,8 @@ interface IProps {
     status?: string;
     paymentStatus?: string;
     paymentMethod?: string;
+    from?: string;
+    to?: string;
   }>;
 }
 
@@ -49,6 +57,11 @@ const OrdersContent = async ({ searchParams }: IProps) => {
       ? params.paymentMethod
       : "";
 
+  // Ngày trên URL dạng YYYY-MM-DD; đổi khoảng ngược thành đúng chiều
+  let from = parseDateParam(params.from);
+  let to = parseDateParam(params.to);
+  if (from && to && from > to) [from, to] = [to, from];
+
   const headers = await getAuthHeader();
 
   let response: IBackendRes<OrderListResponse> | undefined;
@@ -61,7 +74,9 @@ const OrdersContent = async ({ searchParams }: IProps) => {
       queryParams: {
         current,
         pageSize,
-        ...(orderCode ? { orderCode: `/${orderCode}/i` } : {}),
+        ...(orderCode ? { orderCode: `/${escapeRegex(orderCode)}/i` } : {}),
+        ...(from ? { createdFrom: startOfStoreDay(from) } : {}),
+        ...(to ? { createdTo: startOfNextStoreDay(to) } : {}),
         ...(status ? { status } : {}),
         ...(paymentStatus ? { paymentStatus } : {}),
         ...(paymentMethod ? { paymentMethod } : {}),

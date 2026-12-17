@@ -24,3 +24,26 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Thẻ KPI trang tổng quan: cỡ chữ số và khoảng đệm co theo chiều rộng của chính thẻ
+   (cqi), để giữ 4 cột khi cột thống kê hẹp (màn 1280–1440px có khối thông báo bên
+   phải). Thẻ rộng vẫn giữ cỡ mặc định của antd.
+   Rule của antd là ":where(.css-x).ant-card .ant-card-body" (2 class, :where không
+   tính) và được chèn sau file này, nên selector ở đây cần 3 class mới thắng */
+.dashboard-kpis .ant-card {
+  container-type: inline-size;
+}
+.dashboard-kpis .ant-card .ant-card-body {
+  padding: clamp(12px, 9cqi, 24px);
+}
+.dashboard-kpis .ant-statistic .ant-statistic-content {
+  font-size: clamp(15px, 11cqi, 24px);
+}
+/* Thẻ hẹp: chữ số nhỏ lại nên in đậm để vẫn nổi hơn tiêu đề thẻ. Chữ đậm rộng
+   hơn nên giảm nhẹ cỡ chữ để "125.000.000 ₫" vẫn nằm trên một dòng ở thẻ 146px */
+@container (max-width: 240px) {
+  .dashboard-kpis .ant-statistic .ant-statistic-content {
+    font-size: clamp(14px, 10cqi, 22px);
+    font-weight: 600;
+  }
+}

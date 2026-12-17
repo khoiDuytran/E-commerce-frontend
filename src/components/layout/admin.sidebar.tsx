@@ -19,7 +19,7 @@ type MenuItem = Required<MenuProps>["items"][number];
 
 const AdminSideBar = () => {
   const { Sider } = Layout;
-  const { collapseMenu } = useContext(AdminContext)!;
+  const { collapseMenu, setCollapseMenu } = useContext(AdminContext)!;
   const pathname = usePathname();
 
   // Xác định selectedKey dựa trên đường dẫn hiện tại
@@ -84,7 +84,13 @@ const AdminSideBar = () => {
   ];
 
   return (
-    <Sider collapsed={collapseMenu}>
+    // Dưới 992px (lg) tự thu gọn thành cột icon để nội dung còn đủ chỗ; nút trên
+    // header vẫn mở rộng lại được
+    <Sider
+      collapsed={collapseMenu}
+      breakpoint="lg"
+      onBreakpoint={(broken) => setCollapseMenu(broken)}
+    >
       <Menu
         mode="inline"
         selectedKeys={[getSelectedKey()]}

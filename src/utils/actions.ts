@@ -680,14 +680,19 @@ export const handleCreateOrderAction = async (data: StoreOrderPayload) => {
 
 const NOTIFICATION_API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/notifications`;
 
-export const getNotificationsAction = async (current = 1, pageSize = 10) => {
+export const getNotificationsAction = async (
+  current = 1,
+  pageSize = 10,
+  unreadOnly = false,
+) => {
   const authHeader = await getAuthHeader();
   if (!authHeader.Authorization) return null;
   const res = await sendRequest<IBackendRes<INotificationPage>>({
     url: NOTIFICATION_API,
     method: "GET",
     headers: authHeader,
-    queryParams: { current, pageSize },
+    // Backend parse query bằng aqp: "isRead=false" thành điều kiện boolean
+    queryParams: { current, pageSize, ...(unreadOnly && { isRead: false }) },
     nextOption: { cache: "no-store" },
   });
   if (!res?.data) return null;

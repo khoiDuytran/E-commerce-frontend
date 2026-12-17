@@ -5,10 +5,8 @@ import {
     Avatar,
     Badge,
     Card,
-    Col,
     Empty,
     Progress,
-    Row,
     Statistic,
     Table,
     Tag,
@@ -27,7 +25,7 @@ import {
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 /* ---------- Types (khớp với DashboardService.getStats) ---------- */
 interface IProductLite {
@@ -97,6 +95,8 @@ export interface IDashboardStats {
 interface IProps {
     data?: IDashboardStats;
     error?: string;
+    // Chèn ngay dưới hàng KPI (khối thông báo dạng ngang trên màn hình hẹp)
+    afterKpi?: React.ReactNode;
 }
 
 /* ---------- Helpers ---------- */
@@ -141,16 +141,17 @@ const Growth = ({ value }: { value: number | null }) =>
     );
 
 /* ---------- Component ---------- */
-const DashboardStats = ({ data, error }: IProps) => {
+const DashboardStats = ({ data, error, afterKpi }: IProps) => {
     if (error || !data) {
         return (
-            <div className="p-4">
+            <div>
                 <Alert
                     type="error"
                     showIcon
                     title="Không thể tải thống kê"
                     description={error || "Dữ liệu không hợp lệ."}
                 />
+                {afterKpi}
             </div>
         );
     }
@@ -240,14 +241,14 @@ const DashboardStats = ({ data, error }: IProps) => {
     ];
 
     return (
-        <div className="p-4">
-            <Title level={4} style={{ marginBottom: 16 }}>
-                Thống kê tổng quan
-            </Title>
-
-            {/* KPI: các thẻ cùng hàng cao bằng nhau (h-full) */}
-            <Row gutter={[16, 16]}>
-                <Col xs={24} sm={12} xl={6}>
+        // Tiêu đề và khoảng đệm do trang đặt, để cột thông báo bên cạnh thẳng hàng với hàng KPI.
+        // @container: số cột tính theo chiều rộng của chính cột thống kê (thay đổi khi khối
+        // thông báo ẩn/hiện hay sidebar thu gọn), không theo chiều rộng màn hình
+        <div className="@container">
+            {/* KPI: 1 cột, 2 cột khi cột thống kê >= 480px, 4 cột khi >= 600px; thẻ cùng hàng
+                cao bằng nhau. Cỡ chữ số co theo chiều rộng thẻ (.dashboard-kpis trong globals.css) */}
+            <div className="dashboard-kpis grid grid-cols-1 gap-4 @min-[480px]:grid-cols-2 @min-[600px]:grid-cols-4">
+                <div className="min-w-0">
                     <Card className="h-full">
                         <Statistic
                             title="Doanh thu tháng này"
@@ -264,8 +265,8 @@ const DashboardStats = ({ data, error }: IProps) => {
                             </Text>
                         </div>
                     </Card>
-                </Col>
-                <Col xs={24} sm={12} xl={6}>
+                </div>
+                <div className="min-w-0">
                     <Card className="h-full">
                         <Statistic
                             title="Lợi nhuận gộp tháng này"
@@ -301,8 +302,8 @@ const DashboardStats = ({ data, error }: IProps) => {
                             </Tooltip>
                         )}
                     </Card>
-                </Col>
-                <Col xs={24} sm={12} xl={6}>
+                </div>
+                <div className="min-w-0">
                     <Card className="h-full">
                         <Statistic
                             title="Doanh thu hôm nay"
@@ -311,8 +312,8 @@ const DashboardStats = ({ data, error }: IProps) => {
                         />
                         <Text type="secondary">Tổng: {formatVND(kpi.revenue.total)}</Text>
                     </Card>
-                </Col>
-                <Col xs={24} sm={12} xl={6}>
+                </div>
+                <div className="min-w-0">
                     <Card className="h-full">
                         <Statistic
                             title="Tổng đơn hàng"
@@ -321,8 +322,8 @@ const DashboardStats = ({ data, error }: IProps) => {
                         />
                         <Text type="warning">{kpi.orders.pending} đơn chờ duyệt</Text>
                     </Card>
-                </Col>
-                <Col xs={24} sm={12} xl={6}>
+                </div>
+                <div className="min-w-0">
                     <Card className="h-full">
                         <Statistic
                             title="Khách hàng"
@@ -333,16 +334,16 @@ const DashboardStats = ({ data, error }: IProps) => {
                             +{kpi.customers.newThisMonth} trong tháng này
                         </Text>
                     </Card>
-                </Col>
-                <Col xs={24} sm={12} xl={6}>
+                </div>
+                <div className="min-w-0">
                     <Card className="h-full">
                         <Statistic
                             title="Sản phẩm đang bán"
                             value={kpi.products.activeTotal}
                         />
                     </Card>
-                </Col>
-                <Col xs={24} sm={12} xl={6}>
+                </div>
+                <div className="min-w-0">
                     <Card className="h-full">
                         <Statistic
                             title="Sắp hết hàng"
@@ -351,8 +352,8 @@ const DashboardStats = ({ data, error }: IProps) => {
                             prefix={<WarningOutlined />}
                         />
                     </Card>
-                </Col>
-                <Col xs={24} sm={12} xl={6}>
+                </div>
+                <div className="min-w-0">
                     <Card className="h-full">
                         <Statistic
                             title="Yêu cầu hoàn hàng chờ duyệt"
@@ -364,12 +365,14 @@ const DashboardStats = ({ data, error }: IProps) => {
                             }}
                         />
                     </Card>
-                </Col>
-            </Row>
+                </div>
+            </div>
 
-            {/* Charts */}
-            <Row gutter={[16, 16]} className="mt-4">
-                <Col xs={24} lg={14}>
+            {afterKpi}
+
+            {/* Charts: chung một hàng (7:5) khi cột thống kê >= 760px */}
+            <div className="mt-4 grid grid-cols-1 gap-4 @min-[760px]:grid-cols-[7fr_5fr]">
+                <div className="min-w-0">
                     <Card title="Doanh thu 7 ngày gần nhất" className="h-full">
                         {charts.revenueLast7Days.length === 0 ? (
                             <Empty description="Chưa có dữ liệu" />
@@ -394,8 +397,8 @@ const DashboardStats = ({ data, error }: IProps) => {
                             </div>
                         )}
                     </Card>
-                </Col>
-                <Col xs={24} lg={10}>
+                </div>
+                <div className="min-w-0">
                     <Card title="Phân bố trạng thái đơn hàng" className="h-full">
                         {charts.statusDistribution.length === 0 ? (
                             <Empty description="Chưa có dữ liệu" />
@@ -424,13 +427,14 @@ const DashboardStats = ({ data, error }: IProps) => {
                             </div>
                         )}
                     </Card>
-                </Col>
-            </Row>
+                </div>
+            </div>
 
-            {/* Tables */}
-            <Row gutter={[16, 16]} className="mt-4">
-                <Col xs={24} xl={14}>
-                    <Card title="Đơn hàng mới đang chờ duyệt" className="h-full">
+            {/* Tables: đơn chờ duyệt chiếm cả hàng (nhiều cột), hai bảng sản phẩm chung một
+                hàng khi cột thống kê >= 760px. min-w-0 để bảng rộng cuộn ngang trong thẻ */}
+            <div className="mt-4 grid grid-cols-1 gap-4 @min-[760px]:grid-cols-2">
+                <div className="min-w-0 @min-[760px]:col-span-2">
+                    <Card title="Đơn hàng mới đang chờ duyệt">
                         <Table
                             rowKey="_id"
                             size="small"
@@ -441,8 +445,8 @@ const DashboardStats = ({ data, error }: IProps) => {
                             locale={{ emptyText: <Empty description="Không có đơn chờ duyệt" /> }}
                         />
                     </Card>
-                </Col>
-                <Col xs={24} xl={10}>
+                </div>
+                <div className="min-w-0">
                     <Card title="Top 5 sản phẩm bán chạy" className="h-full">
                         <Table
                             rowKey="_id"
@@ -453,9 +457,9 @@ const DashboardStats = ({ data, error }: IProps) => {
                             scroll={{ x: "max-content" }}
                         />
                     </Card>
-                </Col>
-                <Col xs={24}>
-                    <Card title="Sản phẩm tồn kho thấp">
+                </div>
+                <div className="min-w-0">
+                    <Card title="Sản phẩm tồn kho thấp" className="h-full">
                         <Table
                             rowKey="_id"
                             size="small"
@@ -466,8 +470,8 @@ const DashboardStats = ({ data, error }: IProps) => {
                             locale={{ emptyText: <Empty description="Kho hàng ổn định" /> }}
                         />
                     </Card>
-                </Col>
-            </Row>
+                </div>
+            </div>
         </div>
     );
 };

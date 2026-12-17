@@ -5,6 +5,7 @@ import ProductTable, {
   IProduct,
 } from "@/components/admin/product.table";
 import { sendRequest } from "@/utils/api";
+import { pickParam } from "@/utils/query";
 
 interface ProductListResponse {
   meta: {
@@ -26,8 +27,13 @@ interface IProps {
     pageSize?: string;
     name?: string;
     category?: string;
+    status?: string;
+    stock?: string;
   }>;
 }
+
+const PRODUCT_STATUSES = ["active", "hidden"] as const;
+const STOCK_STATUSES = ["in", "low", "out"] as const;
 
 const ProductContent = async ({ searchParams }: IProps) => {
   const params = await searchParams;
@@ -43,8 +49,14 @@ const ProductContent = async ({ searchParams }: IProps) => {
       : 10;
 
   const name = typeof params.name === "string" ? params.name.trim() : "";
+  // Chỉ nhận giá trị hợp lệ để chuỗi lạ từ URL không đi vào query của backend
   const category =
-    typeof params.category === "string" ? params.category.trim() : "";
+    typeof params.category === "string" &&
+    /^[a-f\d]{24}$/i.test(params.category)
+      ? params.category
+      : "";
+  const status = pickParam(params.status, PRODUCT_STATUSES);
+  const stock = pickParam(params.stock, STOCK_STATUSES);
 
   const headers = await getAuthHeader();
 
@@ -61,8 +73,11 @@ const ProductContent = async ({ searchParams }: IProps) => {
         queryParams: {
           current,
           pageSize,
-          ...(name ? { name: `/${name}/i` } : {}),
+          // Backend tự escape search trước khi tạo regex
+          ...(name ? { search: name } : {}),
           ...(category ? { category } : {}),
+          ...(status ? { isActive: status === "active" } : {}),
+          ...(stock ? { stockStatus: stock } : {}),
           sort: "-createdAt",
         },
         headers,

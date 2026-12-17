@@ -1,6 +1,6 @@
 "use client";
 
-import { useNotifications } from "@/library/notifications";
+import { useAdminNotifications } from "@/library/admin.notifications";
 import {
   disablePush,
   enablePush,
@@ -30,9 +30,18 @@ const PUSH_HINTS: Partial<Record<PushState, string>> = {
 
 const AdminNotificationBell = () => {
   const router = useRouter();
-  const { items, unreadCount, isLoading, hasMore, markRead, markAllRead, loadMore } =
-    useNotifications();
-  const [isOpen, setIsOpen] = useState(false);
+  const {
+    items,
+    unreadCount,
+    isLoading,
+    hasMore,
+    markRead,
+    markAllRead,
+    loadMore,
+    // Trạng thái mở nằm ở context để khối thông báo trang tổng quan mở được bảng này
+    isBoardOpen: isOpen,
+    setBoardOpen: setIsOpen,
+  } = useAdminNotifications();
   const [pushState, setPushState] = useState<PushState | null>(null);
   const [isPushBusy, setIsPushBusy] = useState(false);
 

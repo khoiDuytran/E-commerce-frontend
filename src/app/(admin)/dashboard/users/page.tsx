@@ -10,14 +10,32 @@ interface IProps {
   searchParams: Promise<{
     current?: string;
     pageSize?: string;
+    search?: string;
+    role?: string;
+    status?: string;
   }>;
 }
+
+const toPositiveInt = (value: string | undefined, fallback: number) =>
+  value && Number.isInteger(Number(value)) && Number(value) > 0
+    ? Number(value)
+    : fallback;
+
+// Chỉ nhận giá trị hợp lệ để chuỗi lạ từ URL không đi vào query của backend
+const ROLES = ["ADMIN", "USER"];
+const STATUSES = ["active", "inactive", "disabled"];
+const pick = (value: string | undefined, allowed: string[]) =>
+  value && allowed.includes(value) ? value : undefined;
 
 const ManageUserPage = async (props: IProps) => {
   const searchParams = await props.searchParams;
 
-  const current = Number(searchParams.current ?? 1);
-  const pageSize = Number(searchParams.pageSize ?? 10);
+  const current = toPositiveInt(searchParams.current, 1);
+  const pageSize = toPositiveInt(searchParams.pageSize, 10);
+  const search =
+    typeof searchParams.search === "string" ? searchParams.search.trim() : "";
+  const role = pick(searchParams.role, ROLES);
+  const status = pick(searchParams.status, STATUSES);
   const [authHeader, session] = await Promise.all([getAuthHeader(), auth()]);
 
   let res: IBackendRes<{ results: IUserRecord[]; meta: IPageMeta }> | undefined;
@@ -31,6 +49,10 @@ const ManageUserPage = async (props: IProps) => {
       queryParams: {
         current,
         pageSize,
+        // Backend tự escape search và tìm trong cả tên lẫn email
+        ...(search ? { search } : {}),
+        ...(role ? { role } : {}),
+        ...(status ? { status } : {}),
       },
       headers: authHeader,
       nextOption: {

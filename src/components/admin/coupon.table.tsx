@@ -5,15 +5,23 @@ import {
   handleDeleteCouponAction,
   handleUpdateCouponAction,
 } from "@/utils/actions";
-import { DeleteTwoTone, EditTwoTone } from "@ant-design/icons";
+import {
+  DeleteTwoTone,
+  EditTwoTone,
+  FilterOutlined,
+  SearchOutlined,
+} from "@ant-design/icons";
 import {
   Alert,
   Button,
+  Card,
+  Col,
   Form,
   Input,
   InputNumber,
   Modal,
   Popconfirm,
+  Row,
   Select,
   Space,
   Switch,
@@ -24,7 +32,10 @@ import {
 } from "antd";
 import type { TableProps } from "antd";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+
+// Không có gì để theo dõi: chỉ phân biệt lúc render ở server/hydrate với sau đó
+const subscribeNoop = () => () => {};
 
 interface Coupon {
   _id: string;
@@ -64,11 +75,42 @@ const DEFAULT_META: PaginationMeta = {
   total: 0,
 };
 
+// Backend lưu ngày bắt đầu/kết thúc theo mốc giờ Việt Nam, nên hiển thị cũng theo giờ VN
+const STORE_TIME_ZONE = "Asia/Ho_Chi_Minh";
+
 const formatDate = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleDateString("vi-VN", { timeZone: "UTC" });
+    : date.toLocaleDateString("vi-VN", { timeZone: STORE_TIME_ZONE });
+};
+
+/** Ngày dạng YYYY-MM-DD theo giờ Việt Nam, cho ô nhập ngày trong form */
+const toDateInput = (value: string) => {
+  const date = new Date(value);
+  // en-CA định dạng ngày là YYYY-MM-DD
+  return Number.isNaN(date.getTime())
+    ? value.slice(0, 10)
+    : date.toLocaleDateString("en-CA", { timeZone: STORE_TIME_ZONE });
+};
+
+type CouponStatus = "running" | "upcoming" | "expired" | "usedUp" | "disabled";
+
+// Cùng định nghĩa với bộ lọc trạng thái và thẻ thống kê ở backend
+const getCouponStatus = (coupon: Coupon, now: Date): CouponStatus => {
+  if (!coupon.isActive) return "disabled";
+  if (new Date(coupon.endDate) <= now) return "expired";
+  if (coupon.usedCount >= coupon.usageLimit) return "usedUp";
+  if (new Date(coupon.startDate) > now) return "upcoming";
+  return "running";
+};
+
+const STATUS_TAGS: Record<CouponStatus, { label: string; color?: string }> = {
+  running: { label: "Đang chạy", color: "green" },
+  upcoming: { label: "Sắp diễn ra", color: "blue" },
+  expired: { label: "Hết hạn", color: "red" },
+  usedUp: { label: "Hết lượt", color: "orange" },
+  disabled: { label: "Đã tắt" },
 };
 
 const formatAmount = (value: number) =>
@@ -84,6 +126,21 @@ const CouponTable = ({ coupons, meta, error }: IProps) => {
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  // false khi render ở server và lúc hydrate, true từ lần render sau đó
+  const isClient = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+
+  // Bộ lọc, khởi tạo từ URL để giữ nguyên khi tải lại trang
+  const [searchCode, setSearchCode] = useState(searchParams.get("code") || "");
+  const [selectedStatus, setSelectedStatus] = useState<string | undefined>(
+    searchParams.get("status") || undefined,
+  );
+  const [selectedType, setSelectedType] = useState<string | undefined>(
+    searchParams.get("type") || undefined,
+  );
 
   const updateQuery = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -112,8 +169,8 @@ const CouponTable = ({ coupons, meta, error }: IProps) => {
     form.resetFields();
     form.setFieldsValue({
       ...coupon,
-      startDate: coupon.startDate.slice(0, 10),
-      endDate: coupon.endDate.slice(0, 10),
+      startDate: toDateInput(coupon.startDate),
+      endDate: toDateInput(coupon.endDate),
     });
     setIsModalOpen(true);
   };
@@ -248,14 +305,11 @@ const CouponTable = ({ coupons, meta, error }: IProps) => {
     },
     {
       title: "Trạng thái",
-      dataIndex: "isActive",
-      key: "isActive",
-      render: (isActive: boolean) =>
-        isActive ? (
-          <Tag color="green">Đang hoạt động</Tag>
-        ) : (
-          <Tag>Đã tắt</Tag>
-        ),
+      key: "status",
+      render: (_value, coupon) => {
+        const status = STATUS_TAGS[getCouponStatus(coupon, new Date())];
+        return <Tag color={status.color}>{status.label}</Tag>;
+      },
     },
     {
       title: "Thao tác",
@@ -297,8 +351,20 @@ const CouponTable = ({ coupons, meta, error }: IProps) => {
     });
   };
 
-  const submitSearch = (value: string) => {
-    updateQuery({ code: value.trim() || null, current: "1" });
+  const handleFilter = () => {
+    updateQuery({
+      code: searchCode.trim() || null,
+      status: selectedStatus || null,
+      type: selectedType || null,
+      current: "1",
+    });
+  };
+
+  const handleResetFilters = () => {
+    setSearchCode("");
+    setSelectedStatus(undefined);
+    setSelectedType(undefined);
+    router.replace(pathname);
   };
 
   return (
@@ -314,26 +380,73 @@ const CouponTable = ({ coupons, meta, error }: IProps) => {
       )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <span className="text-lg font-medium">Quản lý coupon</span>
-        <Space wrap>
-          <Input.Search
-            key={searchParams.get("code") ?? ""}
-            allowClear
-            defaultValue={searchParams.get("code") ?? ""}
-            placeholder="Tìm theo mã coupon"
-            aria-label="Tìm theo mã coupon"
-            onSearch={submitSearch}
-            style={{ width: 260 }}
-          />
-          <Button type="primary" onClick={openCreateModal}>
-            Tạo coupon
-          </Button>
-        </Space>
+        <Button type="primary" onClick={openCreateModal}>
+          Tạo coupon
+        </Button>
       </div>
+      <Card size="small" className="mb-4 shadow-sm">
+        <Row gutter={[8, 8]} align="middle">
+          <Col xs={24} sm={12} lg={8}>
+            <Input
+              placeholder="Tìm theo mã coupon"
+              aria-label="Tìm theo mã coupon"
+              prefix={<SearchOutlined className="text-gray-400" />}
+              value={searchCode}
+              onChange={(e) => setSearchCode(e.target.value)}
+              onPressEnter={handleFilter}
+              allowClear
+            />
+          </Col>
+          <Col xs={12} sm={6} lg={4}>
+            <Select
+              placeholder="Trạng thái"
+              aria-label="Trạng thái"
+              allowClear
+              className="w-full"
+              value={selectedStatus}
+              onChange={setSelectedStatus}
+              options={[
+                { value: "running", label: "Đang chạy" },
+                { value: "upcoming", label: "Sắp diễn ra" },
+                { value: "ended", label: "Hết hạn / hết lượt" },
+                { value: "disabled", label: "Đã tắt" },
+              ]}
+            />
+          </Col>
+          <Col xs={12} sm={6} lg={4}>
+            <Select
+              placeholder="Loại giảm"
+              aria-label="Loại giảm"
+              allowClear
+              className="w-full"
+              value={selectedType}
+              onChange={setSelectedType}
+              options={[
+                { value: "PERCENT", label: "Phần trăm" },
+                { value: "FIXED", label: "Số tiền cố định" },
+              ]}
+            />
+          </Col>
+          <Col xs={24} lg={8}>
+            <Space>
+              <Button
+                type="primary"
+                icon={<FilterOutlined />}
+                onClick={handleFilter}
+              >
+                Lọc
+              </Button>
+              <Button onClick={handleResetFilters}>Đặt lại</Button>
+            </Space>
+          </Col>
+        </Row>
+      </Card>
       <Table<Coupon>
         bordered
         dataSource={coupons}
         columns={columns}
         rowKey="_id"
+        scroll={{ x: "max-content" }}
         locale={{ emptyText: "Không có coupon nào." }}
         pagination={{
           current: paginationMeta.current,
@@ -347,6 +460,10 @@ const CouponTable = ({ coupons, meta, error }: IProps) => {
         onChange={handleTableChange}
       />
 
+      {/* forceRender để form luôn gắn với instance của useForm, nhưng Modal
+          render vào portal nên không có trong HTML của server: chỉ render sau
+          khi hydrate để tránh lỗi lệch HTML */}
+      {isClient && (
       <Modal
         title={editingCoupon ? "Cập nhật coupon" : "Tạo coupon"}
         open={isModalOpen}
@@ -503,6 +620,7 @@ const CouponTable = ({ coupons, meta, error }: IProps) => {
           </Form.Item>
         </Form>
       </Modal>
+      )}
     </>
   );
 };

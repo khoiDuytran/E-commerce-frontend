@@ -14,6 +14,7 @@ import {
   Button,
   Card,
   Col,
+  DatePicker,
   Input,
   Row,
   Select,
@@ -27,6 +28,12 @@ import {
 import type { TableProps } from "antd";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import {
+  type DateRange,
+  isFutureDay,
+  toDateParams,
+  toDateRange,
+} from "@/utils/date-range";
 import OrderDetailDrawer, { IOrder } from "./order.detail.drawer";
 
 interface PaginationMeta {
@@ -79,6 +86,9 @@ const OrderTable = ({ orders, meta, error }: IProps) => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<
     string | undefined
   >(searchParams.get("paymentMethod") || undefined);
+  const [dateRange, setDateRange] = useState<DateRange>(() =>
+    toDateRange(searchParams.get("from"), searchParams.get("to")),
+  );
 
   const updateQuery = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -95,12 +105,14 @@ const OrderTable = ({ orders, meta, error }: IProps) => {
       status: selectedStatus || null,
       paymentStatus: selectedPaymentStatus || null,
       paymentMethod: selectedPaymentMethod || null,
+      ...toDateParams(dateRange),
       current: "1",
     });
   };
 
   const handleResetFilters = () => {
     setSearchCode("");
+    setDateRange(null);
     setSelectedStatus(undefined);
     setSelectedPaymentStatus(undefined);
     setSelectedPaymentMethod(undefined);
@@ -395,11 +407,12 @@ const OrderTable = ({ orders, meta, error }: IProps) => {
       {/* Thanh công cụ và bộ lọc */}
       <Card size="small" className="shadow-sm">
         <Row gutter={[16, 16]} align="middle" justify="space-between">
-          <Col xs={24} md={18}>
+          <Col xs={24} xl={20}>
             <Row gutter={[8, 8]} align="middle">
-              <Col xs={24} sm={6}>
+              <Col xs={24} sm={12} lg={5}>
                 <Input
-                  placeholder="Tìm theo mã đơn (ORD-...)"
+                  placeholder="Mã đơn (ORD-...)"
+                  aria-label="Tìm theo mã đơn"
                   prefix={<SearchOutlined className="text-gray-400" />}
                   value={searchCode}
                   onChange={(e) => setSearchCode(e.target.value)}
@@ -407,7 +420,19 @@ const OrderTable = ({ orders, meta, error }: IProps) => {
                   allowClear
                 />
               </Col>
-              <Col xs={12} sm={5}>
+              <Col xs={24} sm={12} lg={7}>
+                <DatePicker.RangePicker
+                  className="w-full"
+                  aria-label="Khoảng ngày đặt"
+                  placeholder={["Từ ngày", "Đến ngày"]}
+                  format="DD/MM/YYYY"
+                  allowEmpty={[true, true]}
+                  value={dateRange}
+                  onChange={(range) => setDateRange(range)}
+                  disabledDate={isFutureDay}
+                />
+              </Col>
+              <Col xs={12} sm={8} lg={4}>
                 <Select
                   placeholder="Trạng thái đơn"
                   allowClear
@@ -424,7 +449,7 @@ const OrderTable = ({ orders, meta, error }: IProps) => {
                   ]}
                 />
               </Col>
-              <Col xs={12} sm={5}>
+              <Col xs={12} sm={8} lg={4}>
                 <Select
                   placeholder="Thanh toán"
                   allowClear
@@ -438,7 +463,7 @@ const OrderTable = ({ orders, meta, error }: IProps) => {
                   ]}
                 />
               </Col>
-              <Col xs={12} sm={4}>
+              <Col xs={12} sm={8} lg={4}>
                 <Select
                   placeholder="Phương thức"
                   allowClear
@@ -451,7 +476,7 @@ const OrderTable = ({ orders, meta, error }: IProps) => {
                   ]}
                 />
               </Col>
-              <Col xs={24} sm={4}>
+              <Col xs={24}>
                 <Space orientation="horizontal">
                   <Button
                     type="primary"
@@ -465,7 +490,7 @@ const OrderTable = ({ orders, meta, error }: IProps) => {
               </Col>
             </Row>
           </Col>
-          <Col xs={24} md={6} className="text-right">
+          <Col xs={24} xl={4} className="text-right">
             <Button
               icon={<ReloadOutlined />}
               onClick={() => router.refresh()}
