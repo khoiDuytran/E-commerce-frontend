@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Push mới lên cùng nhánh thì huỷ lần chạy cũ
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # NEXT_PUBLIC_* được gắn lúc build. Giá trị giả chỉ để build chạy được,
+      # bản build này không dùng để triển khai.
+      NEXT_PUBLIC_BACKEND_URL: http://localhost:8088
+      NEXT_PUBLIC_STORE_NAME: E-commerce
+      AUTH_SECRET: ci-only-not-a-real-secret
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Cài dependency
+        run: npm ci
+
+      # Build trước typecheck vì tsc đọc cả type sinh trong .next/types
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npx eslint src
