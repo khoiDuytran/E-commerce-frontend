@@ -1,6 +1,5 @@
 import BannerTable from "@/components/admin/banner.table";
 import { sendRequest } from "@/utils/api";
-import { escapeRegex } from "@/utils/query";
 import { getAuthHeader } from "@/utils/session";
 
 interface BannerListResponse {
@@ -37,7 +36,8 @@ const ManageBannersPage = async ({ searchParams }: IProps) => {
         current,
         pageSize,
         sort: "sortOrder,-createdAt",
-        ...(title ? { title: `/${escapeRegex(title)}/i` } : {}),
+        // Backend tự escape, không gửi regex
+        ...(title ? { search: title } : {}),
       },
       headers: await getAuthHeader(),
       nextOption: { next: { tags: ["list-banners"] } },

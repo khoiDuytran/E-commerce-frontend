@@ -13,7 +13,8 @@ const HomePage = async () => {
   const { results } = await getStoreProducts({
     sort: "-createdAt",
     pageSize: 1,
-    images: "/./",
+    // aqp hiểu key không có giá trị là $exists: chỉ lấy sản phẩm có ít nhất một ảnh
+    "images.0": "",
   });
   const featured = results[0];
 

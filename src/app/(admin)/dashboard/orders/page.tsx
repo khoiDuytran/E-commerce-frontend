@@ -4,11 +4,28 @@ import OrderTable from "@/components/admin/order.table";
 import { IOrder } from "@/components/admin/order.detail.drawer";
 import { sendRequest } from "@/utils/api";
 import {
-  escapeRegex,
   parseDateParam,
+  pickParam,
   startOfNextStoreDay,
   startOfStoreDay,
 } from "@/utils/query";
+
+// Khớp enum OrderStatus, PaymentStatus, PaymentMethod của backend
+const ORDER_STATUSES = [
+  "PENDING",
+  "CONFIRMED",
+  "SHIPPING",
+  "DELIVERED",
+  "CANCELLED",
+  "DELIVERY_FAILED",
+  "RETURN_REQUESTED",
+  "RETURN_APPROVED",
+  "RETURN_RECEIVED",
+  "RETURN_REJECTED",
+  "REFUNDED",
+] as const;
+const PAYMENT_STATUSES = ["UNPAID", "PAID", "REFUNDED"] as const;
+const PAYMENT_METHODS = ["COD", "VNPAY"] as const;
 
 interface OrderListResponse {
   meta: {
@@ -48,14 +65,10 @@ const OrdersContent = async ({ searchParams }: IProps) => {
 
   const orderCode =
     typeof params.orderCode === "string" ? params.orderCode.trim() : "";
-  const status = typeof params.status === "string" ? params.status.trim() : "";
-  const paymentStatus =
-    typeof params.paymentStatus === "string" ? params.paymentStatus.trim() : "";
-  // Chỉ nhận giá trị hợp lệ để chuỗi lạ từ URL không đi vào query của backend
-  const paymentMethod =
-    params.paymentMethod === "COD" || params.paymentMethod === "VNPAY"
-      ? params.paymentMethod
-      : "";
+  // Chỉ nhận giá trị hợp lệ: backend trả 400 với enum sai, URL lạ thì coi như không lọc
+  const status = pickParam(params.status, ORDER_STATUSES) ?? "";
+  const paymentStatus = pickParam(params.paymentStatus, PAYMENT_STATUSES) ?? "";
+  const paymentMethod = pickParam(params.paymentMethod, PAYMENT_METHODS) ?? "";
 
   // Ngày trên URL dạng YYYY-MM-DD; đổi khoảng ngược thành đúng chiều
   let from = parseDateParam(params.from);
@@ -74,7 +87,8 @@ const OrdersContent = async ({ searchParams }: IProps) => {
       queryParams: {
         current,
         pageSize,
-        ...(orderCode ? { orderCode: `/${escapeRegex(orderCode)}/i` } : {}),
+        // Backend tự escape, không gửi regex
+        ...(orderCode ? { search: orderCode } : {}),
         ...(from ? { createdFrom: startOfStoreDay(from) } : {}),
         ...(to ? { createdTo: startOfNextStoreDay(to) } : {}),
         ...(status ? { status } : {}),

@@ -21,10 +21,6 @@ const SORT_OPTIONS = [
   { key: "desc", label: "Giá: Cao đến thấp", value: "-basePrice" },
 ];
 
-// Từ khóa thành regex an toàn: bỏ dấu phẩy vì aqp hiểu là danh sách giá trị
-const toNameFilter = (keyword: string) =>
-  `/${keyword.replace(/,/g, " ").replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}/i`;
-
 const ShopPage = async ({ searchParams }: IProps) => {
   const params = await searchParams;
 
@@ -48,7 +44,8 @@ const ShopPage = async ({ searchParams }: IProps) => {
     ...(category && {
       category: getCategoryTreeIds(categories, category).join(","),
     }),
-    ...(q && { name: toNameFilter(q) }),
+    // Backend tự escape từ khóa, không nhận regex từ client
+    ...(q && { search: q }),
   });
 
   const buildHref = (updates: { sort?: string; current?: number }) => {

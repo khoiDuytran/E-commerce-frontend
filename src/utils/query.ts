@@ -1,9 +1,5 @@
 // Tiện ích dựng query cho API list của backend từ giá trị trên URL
 
-/** Escape ký tự đặc biệt khi đưa chuỗi người dùng gõ vào regex `/.../i` của aqp */
-export const escapeRegex = (value: string) =>
-  value.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-
 /** Lấy giá trị từ URL nếu nằm trong danh sách cho phép, ngược lại trả undefined */
 export const pickParam = <T extends string>(
   value: unknown,
